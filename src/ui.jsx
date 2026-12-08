@@ -1,15 +1,19 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 
 export function Sheet({ title, onClose, children, right }) {
+  const [closing, setClosing] = useState(false);
   useEffect(() => {
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = ''; };
   }, []);
+  // Play the slide-down animation before removing the sheet.
+  const close = () => { setClosing(true); setTimeout(onClose, 220); };
   return (
-    <div class="sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div class={'sheet-bg' + (closing ? ' closing' : '')} onClick={(e) => e.target === e.currentTarget && close()}>
       <div class="sheet">
+        <div class="grabber" />
         <div class="sheet-head">
-          <button class="link" onClick={onClose}>Close</button>
+          <button class="link" onClick={close}>Close</button>
           <b>{title}</b>
           <div style={{ minWidth: 50, textAlign: 'right' }}>{right}</div>
         </div>
@@ -40,15 +44,27 @@ export function MacroLine({ label, value, goal, color, unit = 'g' }) {
   );
 }
 
-export function Ring({ value, goal, size = 120, stroke = 10, color = 'var(--accent)', children }) {
+let ringId = 0;
+export function Ring({ value, goal, size = 120, stroke = 11, children }) {
   const r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const pct = goal ? Math.min(1, value / goal) : 0;
+  const [shown, setShown] = useState(0);
+  const [id] = useState(() => 'rg' + ringId++);
+  // Start empty and fill up, so the ring animates when the screen opens.
+  useEffect(() => { const t = requestAnimationFrame(() => setShown(pct)); return () => cancelAnimationFrame(t); }, [pct]);
+  const over = value > goal;
   return (
     <div class="ring" style={{ width: size, height: size }}>
       <svg width={size} height={size}>
+        <defs>
+          <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color={over ? '#fbbf24' : '#5b8cff'} />
+            <stop offset="100%" stop-color={over ? '#f87171' : '#a78bfa'} />
+          </linearGradient>
+        </defs>
         <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--card2)" stroke-width={stroke} fill="none" />
-        <circle cx={size / 2} cy={size / 2} r={r} stroke={value > goal ? 'var(--warn)' : color} stroke-width={stroke} fill="none"
-          stroke-dasharray={c} stroke-dashoffset={c * (1 - pct)} stroke-linecap="round" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={`url(#${id})`} stroke-width={stroke} fill="none"
+          stroke-dasharray={c} stroke-dashoffset={c * (1 - shown)} stroke-linecap="round" style={{ filter: 'drop-shadow(0 0 6px rgba(139,92,246,.5))' }} />
       </svg>
       <div class="center">{children}</div>
     </div>

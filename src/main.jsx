@@ -27,10 +27,10 @@ function App() {
   const Active = TABS.find((t) => t.id === tab)?.C || WorkoutTab;
   return (
     <>
-      <Active />
+      <div key={tab} class="tab-anim"><Active /></div>
       <nav class="tabbar">
         {TABS.map((t) => (
-          <button class={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}><Icon name={t.id} />{t.label}</button>
+          <button class={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}><span class="tab-icon"><Icon name={t.id} /></span>{t.label}</button>
         ))}
       </nav>
     </>
