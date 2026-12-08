@@ -46,7 +46,10 @@ export function FoodTab() {
                 <span>{Math.round(m.kcal)}</span>
               </div>
             ))}
-            <button class="link" onClick={() => setAdding(meal)}>+ Add food</button>
+            <div class="row between">
+              <button class="link" onClick={() => setAdding(meal)}>+ Add food</button>
+              {!items.length && <CopyMeal date={date} meal={meal} />}
+            </div>
           </div>
         );
       })}
@@ -60,6 +63,7 @@ function AddFood({ date, meal: initialMeal, onClose }) {
   const [mode, setMode] = useState('search');
   const [meal, setMeal] = useState(initialMeal || guessMeal());
   const [picked, setPicked] = useState(null); // { name, per100, serving, servingLabel, source }
+  const [toast, setToast] = useState('');
   if (picked) {
     return <Portion food={picked} onBack={() => setPicked(null)} onClose={onClose} onSave={async (grams) => {
       await db.meals.add({ date, meal, createdAt: Date.now(), name: picked.name, grams, per100: picked.per100, source: picked.source, ...macrosFor(picked.per100, grams) });
@@ -70,45 +74,86 @@ function AddFood({ date, meal: initialMeal, onClose }) {
     <Sheet title="Add food" onClose={onClose}>
       <div class="chips" style={{ marginBottom: 10 }}>{MEALS.map((m) => <button class={'chip ' + (meal === m ? 'on' : '')} onClick={() => setMeal(m)}>{m}</button>)}</div>
       <div class="chips" style={{ marginBottom: 12 }}>
-        {[['search', '🔍 Search'], ['photo', '📷 Photo'], ['barcode', '▥ Barcode'], ['quick', '✏️ Quick add']].map(([k, l]) => (
+        {[['search', '🔍 Search'], ['barcode', '▥ Barcode'], ['quick', '✏️ Quick add']].map(([k, l]) => (
           <button class={'chip ' + (mode === k ? 'on' : '')} onClick={() => setMode(k)}>{l}</button>
         ))}
       </div>
-      {mode === 'search' && <FoodSearch onPick={setPicked} />}
-      {mode === 'photo' && <PhotoRecognize onPick={setPicked} />}
+      {mode === 'search' && <FoodSearch onPick={setPicked} onQuickLog={async (f) => {
+        await db.meals.add({ date, meal, createdAt: Date.now(), name: f.name, grams: f.serving, per100: f.per100, source: f.source, ...macrosFor(f.per100, f.serving) });
+        setToast(`Logged ${f.name}`);
+        setTimeout(() => setToast(''), 1500);
+      }} />}
+      {toast && <div class="toast">✓ {toast}</div>}
       {mode === 'barcode' && <BarcodeScan onPick={setPicked} />}
       {mode === 'quick' && <QuickAdd onPick={setPicked} />}
     </Sheet>
   );
 }
 
-function FoodSearch({ onPick }) {
+// Ranks matches: name starts with the query > a word starts with it > contains it. Every word must match.
+function searchFoods(all, q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const scored = [];
+  for (const f of all) {
+    const n = f.name.toLowerCase();
+    const hits = words.filter((w) => n.includes(w)).length;
+    if (!hits) continue;
+    let score = hits === words.length ? 10 : hits; // full matches first, partial matches after
+    if (n.startsWith(words[0])) score += 3;
+    for (const w of words) if (new RegExp('(^|[^a-z])' + w.replace(/[^a-z0-9]/g, '')).test(n)) score += 1;
+    score += (f.uses || 0) * 0.5;
+    scored.push([score, f]);
+  }
+  return scored.sort((a, b) => b[0] - a[0]).slice(0, 40).map((x) => x[1]);
+}
+
+function FoodSearch({ onPick, onQuickLog }) {
   const [q, setQ] = useState('');
   const custom = useLiveQuery(() => db.customFoods.toArray(), [], []);
-  const recent = useLiveQuery(async () => {
-    const rows = await db.meals.orderBy('createdAt').reverse().limit(200).toArray();
-    const seen = new Set(), out = [];
-    for (const r of rows) if (r.per100 && !seen.has(r.name)) { seen.add(r.name); out.push({ name: r.name, per100: r.per100, serving: r.grams, servingLabel: 'last time', source: r.source }); }
-    return out.slice(0, 15);
+  // Your own history: how often you log each food, and the amount you used last time.
+  const history = useLiveQuery(async () => {
+    const rows = await db.meals.orderBy('createdAt').reverse().limit(500).toArray();
+    const map = new Map();
+    for (const r of rows) {
+      if (!r.per100) continue;
+      const h = map.get(r.name);
+      if (h) h.uses++;
+      else map.set(r.name, { name: r.name, per100: r.per100, serving: r.grams, servingLabel: `${r.grams} g last time`, source: r.source, uses: 1, last: r.createdAt });
+    }
+    return [...map.values()];
   }, [], []);
-  const ql = q.toLowerCase().trim();
-  const all = [...custom.map((f) => ({ ...f, source: 'custom' })), ...FOODS.map((f) => ({ ...f, source: 'table' }))];
-  const results = ql ? all.filter((f) => f.name.toLowerCase().includes(ql)).slice(0, 40) : [];
-  const row = (f) => (
-    <div class="list-item" onClick={() => onPick(f)}>
-      <div class="grow"><div>{f.name}</div><div class="small muted">{f.per100.kcal} kcal / 100 g · P {f.per100.protein} C {f.per100.carbs} F {f.per100.fat}</div></div>
-      <span class="link">+</span>
-    </div>
-  );
+  const ql = q.trim();
+  const byName = new Map(history.map((h) => [h.name, h]));
+  const all = [
+    ...history,
+    ...custom.filter((f) => !byName.has(f.name)).map((f) => ({ ...f, source: 'custom' })),
+    ...FOODS.filter((f) => !byName.has(f.name)).map((f) => ({ ...f, source: 'table' })),
+  ];
+  const results = ql ? searchFoods(all, ql) : [];
+  const recent = [...history].sort((a, b) => b.last - a.last).slice(0, 8);
+  const frequent = [...history].filter((h) => h.uses >= 2).sort((a, b) => b.uses - a.uses).slice(0, 8);
+  const row = (f) => {
+    const m = macrosFor(f.per100, f.serving || 100);
+    return (
+      <div class="list-item">
+        <div class="grow" onClick={() => onPick(f)}>
+          <div>{f.name}</div>
+          <div class="small muted">{f.serving} g · {m.kcal} kcal · P {m.protein} C {m.carbs} F {m.fat}{f.uses > 1 ? ` · logged ${f.uses}×` : ''}</div>
+        </div>
+        <button class="btn sm" aria-label={`Log ${f.name}`} onClick={() => onQuickLog(f)}>+</button>
+      </div>
+    );
+  };
   return (
     <>
-      <input class="field" placeholder="Search foods" value={q} onInput={(e) => setQ(e.target.value)} />
+      <input class="field" placeholder="Search foods (e.g. chicken rice)" value={q} autoFocus onInput={(e) => setQ(e.target.value)} />
+      <p class="small muted" style={{ margin: '6px 0 0' }}>Tap <b>+</b> to log the usual amount in one tap, or tap the name to change the amount.</p>
       {ql ? (results.length ? results.map(row) : <div class="empty">No match. Try Quick add or scan the barcode.</div>) : (
         <>
-          {recent.length > 0 && <h2>Recent</h2>}
-          {recent.map(row)}
-          <h2>All foods</h2>
-          {all.slice(0, 60).map(row)}
+          {frequent.length > 0 && <><h2>Your usual foods</h2>{frequent.map(row)}</>}
+          {recent.length > 0 && <><h2>Recent</h2>{recent.map(row)}</>}
+          {!history.length && <><h2>Common foods</h2>{all.slice(0, 40).map(row)}</>}
         </>
       )}
     </>
@@ -182,61 +227,6 @@ function QuickAdd({ onPick }) {
       </div>
       <label class="row small" style={{ margin: '10px 0' }}><input type="checkbox" checked={f.save} onChange={(e) => setF({ ...f, save: e.target.checked })} /> Save to my foods</label>
       <button class="btn block" disabled={!f.kcal} onClick={go}>Next</button>
-    </>
-  );
-}
-
-function PhotoRecognize({ onPick }) {
-  const [img, setImg] = useState(null);
-  const [state, setState] = useState('idle'); // idle | loading | done | error
-  const [progress, setProgress] = useState(null);
-  const [results, setResults] = useState([]);
-  const [err, setErr] = useState('');
-  const onFile = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const url = URL.createObjectURL(file);
-    setImg(url); setState('loading'); setResults([]); setErr('');
-    try {
-      const { recognizeFood } = await import('../lib/foodai.js');
-      const files = {};
-      const r = await recognizeFood(url, (p) => {
-        files[p.file] = p;
-        const loaded = Object.values(files).reduce((a, f) => a + f.loaded, 0), total = Object.values(files).reduce((a, f) => a + f.total, 0);
-        setProgress({ loaded, total });
-      });
-      setResults(r); setState('done');
-    } catch (ex) {
-      console.error(ex); setErr(String(ex?.message || ex)); setState('error');
-    }
-  };
-  return (
-    <>
-      <p class="small muted">Take a photo of your plate. Recognition runs on your phone, and the photo is never uploaded. The first time, the app downloads the recognition model (about 90 MB, best on Wi-Fi). Portions are guesses, so check the grams.</p>
-      <label class="btn block" style={{ display: 'block', textAlign: 'center' }}>
-        📷 {img ? 'Take another photo' : 'Take photo'}
-        <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={onFile} />
-      </label>
-      {img && <img class="food-thumb" src={img} style={{ marginTop: 12 }} />}
-      {state === 'loading' && (
-        <div style={{ marginTop: 12 }}>
-          <div class="small muted">{progress && progress.loaded < progress.total ? `Downloading model… ${Math.round(progress.loaded / 1e6)} / ${Math.round(progress.total / 1e6)} MB` : 'Recognising…'}</div>
-          <div class="progress"><div style={{ width: progress ? (progress.loaded / progress.total) * 100 + '%' : '100%' }} /></div>
-        </div>
-      )}
-      {state === 'error' && <p style={{ color: 'var(--bad)' }}>Couldn't run recognition: {err}</p>}
-      {state === 'done' && (
-        <>
-          <h2>Is it one of these?</h2>
-          {results.map((r) => (
-            <div class="list-item" onClick={() => onPick({ ...r.food, source: 'photo', note: 'Estimated from photo. Adjust the portion to match your plate.' })}>
-              <div class="grow"><div>{r.food.name}</div><div class="small muted">{r.food.servingLabel} ≈ {r.food.serving} g · {macrosFor(r.food.per100, r.food.serving).kcal} kcal</div></div>
-              <span class="muted small">{Math.round(r.score * 100)}%</span>
-            </div>
-          ))}
-          <p class="small muted">Not right? Use Search instead.</p>
-        </>
-      )}
     </>
   );
 }
@@ -326,4 +316,20 @@ function QuickAddBarcode({ code, onPick }) {
       <button class="btn block" style={{ marginTop: 10 }} disabled={!f.kcal} onClick={go}>Save and continue</button>
     </>
   );
+}
+
+// One tap to repeat what you ate for this meal on the previous day you logged it.
+function CopyMeal({ date, meal }) {
+  const prev = useLiveQuery(async () => {
+    const rows = (await db.meals.where('date').between(addDays(date, -14), date).toArray()).filter((r) => r.meal === meal);
+    const day = rows.reduce((d, r) => (r.date > d ? r.date : d), '');
+    return day ? rows.filter((r) => r.date === day).sort((a, b) => a.createdAt - b.createdAt) : [];
+  }, [date, meal], []);
+  if (!prev.length) return null;
+  const copy = async () => {
+    const now = Date.now();
+    await db.meals.bulkAdd(prev.map(({ id, ...r }, i) => ({ ...r, date, createdAt: now + i })));
+  };
+  const label = prev[0].date === addDays(date, -1) ? "Repeat yesterday's" : `Repeat ${prettyDate(prev[0].date)}`;
+  return <button class="link small" onClick={copy}>{label} ({prev.length})</button>;
 }
