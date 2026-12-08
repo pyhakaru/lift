@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import './style.css';
 import { Icon } from './ui.jsx';
 import { WorkoutTab } from './views/Workout.jsx';
@@ -19,6 +19,11 @@ const TABS = [
 function App() {
   const [tab, setTab] = useState(() => localStorage.getItem('lift.tab') || 'workout');
   const go = (t) => { setTab(t); localStorage.setItem('lift.tab', t); window.scrollTo(0, 0); };
+  useEffect(() => {
+    const h = (e) => go(e.detail);
+    window.addEventListener('lift:tab', h);
+    return () => window.removeEventListener('lift:tab', h);
+  }, []);
   const Active = TABS.find((t) => t.id === tab)?.C || WorkoutTab;
   return (
     <>

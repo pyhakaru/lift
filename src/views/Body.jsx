@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db.js';
 import { todayStr, prettyDate, num, round1 } from '../lib/util.js';
+import { ProgressPhotos } from './Photos.jsx';
 
 export function BodyTab() {
   const entries = useLiveQuery(() => db.bodyweight.orderBy('date').toArray(), [], []);
@@ -34,7 +35,8 @@ export function BodyTab() {
         </div>
       )}
       {entries.length > 1 && <div class="card"><Spark points={entries.slice(-60)} /></div>}
-      <h2>History</h2>
+      <ProgressPhotos />
+      <h2>Weight history</h2>
       {entries.length === 0 && <div class="empty">Log your weight above. Weighing in the morning, before eating, gives the most consistent numbers.</div>}
       <div class="card" style={{ padding: '0 14px' }}>
         {[...entries].reverse().map((e) => (

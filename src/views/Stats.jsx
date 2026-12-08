@@ -8,6 +8,7 @@ import { BodyMap, HeatLegend, heatColor } from './BodyMap.jsx';
 import { BarChart, LineChart } from './Charts.jsx';
 import { muscleSetsPerWeek, weeklyTotals, exerciseHistory } from '../lib/stats.js';
 import { todayStr, addDays, round1 } from '../lib/util.js';
+import { CoachCard } from './Coach.jsx';
 
 const DAY = 86400000;
 const RANGES = [['7d', 'Last 7 days', 7], ['30d', 'Last 30 days', 30], ['90d', 'Last 3 months', 90], ['all', 'Since start', null]];
@@ -50,6 +51,7 @@ export function StatsTab() {
   return (
     <div class="screen">
       <div class="title">Analytics</div>
+      <CoachCard />
       <div class="card">
         <div class="row between">
           <b>Muscles worked</b>
