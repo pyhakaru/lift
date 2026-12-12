@@ -1,5 +1,5 @@
 // Offline support: cache the app's own files. Your data lives in IndexedDB, not here.
-const CACHE = 'lift-v2';
+const CACHE = 'lift-v3';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest'])));
   self.skipWaiting();

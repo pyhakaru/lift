@@ -4,6 +4,7 @@ import { db, loadActive, saveActive, getSettings } from '../db.js';
 import { EXERCISES, exLabel } from '../data/exercises.js';
 import { MUSCLES } from '../data/muscles.js';
 import { Sheet } from '../ui.jsx';
+import { OneRepMaxSheet } from './OneRepMax.jsx';
 import { fmtDuration, fmtTimer, num, uid, round1 } from '../lib/util.js';
 
 export function useAllExercises() {
@@ -14,8 +15,18 @@ export function useAllExercises() {
   }, [custom]);
 }
 
-export const workoutVolume = (w) => w.exercises.reduce((t, e) => t + e.sets.filter((s) => s.done).reduce((a, s) => a + num(s.kg) * num(s.reps), 0), 0);
-export const workoutSets = (w) => w.exercises.reduce((t, e) => t + e.sets.filter((s) => s.done).length, 0);
+// Set types. Warm-up sets are logged but left out of volume, set counts, records and the coach.
+export const SET_TYPES = {
+  normal: { label: 'Normal set', short: null, color: null },
+  warmup: { label: 'Warm-up', short: 'W', color: 'var(--warn)' },
+  drop: { label: 'Drop set', short: 'D', color: 'var(--accent2)' },
+  failure: { label: 'To failure', short: 'F', color: 'var(--bad)' },
+};
+export const isWorking = (s) => s.type !== 'warmup';
+// Labels like Hevy: warm-ups show W, drop sets D, failure sets F, normal sets are numbered.
+export const setLabels = (sets) => { let n = 0; return sets.map((s) => { const t = s.type || 'normal'; if (t === 'normal' || t === 'failure') n++; return SET_TYPES[t].short || String(n); }); };
+export const workoutVolume = (w) => w.exercises.reduce((t, e) => t + e.sets.filter((s) => s.done && isWorking(s)).reduce((a, s) => a + num(s.kg) * num(s.reps), 0), 0);
+export const workoutSets = (w) => w.exercises.reduce((t, e) => t + e.sets.filter((s) => s.done && isWorking(s)).length, 0);
 
 export function WorkoutTab() {
   const [active, setActive] = useState(loadActive);
@@ -27,15 +38,18 @@ function WorkoutHome({ onStart }) {
   const { byId } = useAllExercises();
   const history = useLiveQuery(() => db.workouts.orderBy('startedAt').reverse().limit(50).toArray(), [], []);
   const [open, setOpen] = useState(null);
+  const [calc, setCalc] = useState(false);
   const start = (from) => onStart({
     startedAt: Date.now(),
     name: from?.name || defaultName(),
-    exercises: (from?.exercises || []).map((e) => ({ uid: uid(), exerciseId: e.exerciseId, sets: e.sets.map(() => ({ kg: '', reps: '', done: false })) })),
+    exercises: (from?.exercises || []).map((e) => ({ uid: uid(), exerciseId: e.exerciseId, note: '', sets: e.sets.map((s) => ({ kg: '', reps: '', done: false, type: s.type || 'normal' })) })),
   });
   return (
     <div class="screen">
       <div class="title">Workout</div>
       <button class="btn block" onClick={() => start()}>+ Start empty workout</button>
+      <button class="btn ghost block" style={{ marginTop: 8 }} onClick={() => setCalc(true)}>🧮 1 rep max calculator</button>
+      {calc && <OneRepMaxSheet byId={byId} onClose={() => setCalc(false)} />}
       <h2>History</h2>
       {history.length === 0 && <div class="empty">No workouts yet. Start one above, and it will show up here.</div>}
       {history.map((w) => (
@@ -44,19 +58,23 @@ function WorkoutHome({ onStart }) {
           <div class="row small muted" style={{ gap: 16, margin: '4px 0 8px' }}>
             <span>⏱ {fmtDuration(w.endedAt - w.startedAt)}</span><span>🏋️ {Math.round(workoutVolume(w))} kg</span><span>{workoutSets(w)} sets</span>
           </div>
-          {w.exercises.slice(0, 4).map((e) => <div class="small">{e.sets.filter((s) => s.done).length} × {exLabel(byId[e.exerciseId])}</div>)}
+          {w.exercises.slice(0, 4).map((e) => <div class="small">{e.sets.filter((s) => s.done && isWorking(s)).length} × {exLabel(byId[e.exerciseId])}{e.note ? ' 📝' : ''}</div>)}
           {w.exercises.length > 4 && <div class="small muted">+{w.exercises.length - 4} more</div>}
         </div>
       ))}
       {open && (
         <Sheet title={open.name} onClose={() => setOpen(null)}>
           <div class="muted small">{new Date(open.startedAt).toLocaleString()} · {fmtDuration(open.endedAt - open.startedAt)}</div>
+          {open.note && <div class="note-view" style={{ marginTop: 10 }}>📝 {open.note}</div>}
           {open.exercises.map((e) => {
             const ex = byId[e.exerciseId];
             return (
               <div class="card" style={{ marginTop: 10 }}>
                 <b>{exLabel(ex)}</b>
-                {e.sets.filter((s) => s.done).map((s, i) => <div class="small">Set {i + 1}: {fmtSet(ex, s)}</div>)}
+                {(() => { const done = e.sets.filter((s) => s.done); const labels = setLabels(done); return done.map((s, i) => (
+                  <div class="small row" style={{ gap: 8 }}><SetTag type={s.type} label={labels[i]} /><span>{fmtSet(ex, s)}</span>{s.type && s.type !== 'normal' && <span class="muted">{SET_TYPES[s.type].label}</span>}</div>
+                )); })()}
+                {e.note && <div class="note-view">📝 {e.note}</div>}
               </div>
             );
           })}
@@ -86,6 +104,8 @@ function ActiveWorkout({ w, update }) {
   const [rest, setRest] = useState(null); // { end, total }
   const [restDefault, setRestDefault] = useState(90);
   const [prev, setPrev] = useState({});
+  const [prevNotes, setPrevNotes] = useState({});
+  const [setMenu, setSetMenu] = useState(null); // { ei, si }
 
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => { getSettings().then((s) => setRestDefault(s.restSeconds)); }, []);
@@ -94,8 +114,12 @@ function ActiveWorkout({ w, update }) {
     (async () => {
       const recent = await db.workouts.orderBy('startedAt').reverse().limit(100).toArray();
       const map = {};
-      for (const ww of recent) for (const e of ww.exercises) if (!map[e.exerciseId]) map[e.exerciseId] = e.sets.filter((s) => s.done);
-      setPrev(map);
+      const notes = {};
+      for (const ww of recent) for (const e of ww.exercises) {
+        if (!map[e.exerciseId]) map[e.exerciseId] = e.sets.filter((s) => s.done);
+        if (e.note && !notes[e.exerciseId]) notes[e.exerciseId] = { text: e.note, date: ww.startedAt };
+      }
+      setPrev(map); setPrevNotes(notes);
     })();
   }, []);
   useEffect(() => {
@@ -115,7 +139,7 @@ function ActiveWorkout({ w, update }) {
   });
 
   const finish = async () => {
-    const cleaned = { ...w, endedAt: Date.now(), exercises: w.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: e.sets.filter((s) => s.done).map((s) => ({ kg: num(s.kg), reps: num(s.reps), done: true })) })).filter((e) => e.sets.length) };
+    const cleaned = { ...w, note: (w.note || '').trim(), endedAt: Date.now(), exercises: w.exercises.map((e) => ({ exerciseId: e.exerciseId, note: (e.note || '').trim(), sets: e.sets.filter((s) => s.done).map((s) => ({ kg: num(s.kg), reps: num(s.reps), done: true, type: s.type || 'normal' })) })).filter((e) => e.sets.length) };
     if (!cleaned.exercises.length) {
       if (confirm('No completed sets. Discard this workout?')) update(null);
       return;
@@ -150,12 +174,15 @@ function ActiveWorkout({ w, update }) {
               <b style={{ color: 'var(--accent)' }}>{exLabel(ex)}</b>
               <button class="link" style={{ color: 'var(--bad)' }} onClick={() => set((c) => { c.exercises.splice(ei, 1); })}>Remove</button>
             </div>
+            {prevNotes[e.exerciseId] && <div class="note-view small">Last note ({new Date(prevNotes[e.exerciseId].date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}): {prevNotes[e.exerciseId].text}</div>}
+            <textarea class="note-input" rows={e.note ? 2 : 1} placeholder="Add notes (seat height, grip, how it felt…)" value={e.note || ''}
+              onInput={(ev) => set((c) => { c.exercises[ei].note = ev.target.value; })} />
             <div class="set-grid head"><span>Set</span><span>Previous</span><span style={{ textAlign: 'center' }}>{isTime ? '' : isBw ? '+kg' : 'kg'}</span><span style={{ textAlign: 'center' }}>{isTime ? 'sec' : 'reps'}</span><span /></div>
-            {e.sets.map((s, si) => {
+            {(() => { const labels = setLabels(e.sets); return e.sets.map((s, si) => {
               const ps = p[si];
               return (
                 <div class={'set-grid ' + (s.done ? 'done-row' : '')} style={{ marginBottom: 6 }}>
-                  <span class="set-num" onClick={() => e.sets.length > 1 && set((c) => { c.exercises[ei].sets.splice(si, 1); })}>{si + 1}</span>
+                  <button class="set-num" onClick={() => setSetMenu({ ei, si })} aria-label="Set type"><SetTag type={s.type} label={labels[si]} /></button>
                   <span class="small muted" onClick={() => ps && set((c) => { Object.assign(c.exercises[ei].sets[si], { kg: String(ps.kg || ''), reps: String(ps.reps || '') }); })}>{ps ? fmtSet(ex, ps) : '–'}</span>
                   {isTime ? <span /> : <input inputMode="decimal" placeholder={ps ? String(ps.kg || '') : ''} value={s.kg} onInput={(ev) => set((c) => { c.exercises[ei].sets[si].kg = ev.target.value; })} />}
                   <input inputMode="numeric" placeholder={ps ? String(ps.reps || '') : ''} value={s.reps} onInput={(ev) => set((c) => { c.exercises[ei].sets[si].reps = ev.target.value; })} />
@@ -170,14 +197,32 @@ function ActiveWorkout({ w, update }) {
                   }}>✓</button>
                 </div>
               );
-            })}
+            }); })()}
+            {ei === 0 && !e.sets.some((x) => x.done) && <div class="small muted" style={{ margin: '2px 0 8px' }}>Tap a set number to mark it as warm-up, drop set or failure.</div>}
             <button class="btn ghost block sm" onClick={() => set((c) => { const last = c.exercises[ei].sets.at(-1); c.exercises[ei].sets.push({ kg: last?.kg || '', reps: last?.reps || '', done: false }); })}>+ Add set</button>
           </div>
         );
       })}
 
       <button class="btn block" onClick={() => setPicker(true)}>+ Add exercise</button>
+      {w.exercises.length > 0 && (
+        <textarea class="note-input card" style={{ marginTop: 12 }} rows={2} placeholder="Workout notes (energy, sleep, anything to remember)" value={w.note || ''}
+          onInput={(ev) => set((c) => { c.note = ev.target.value; })} />
+      )}
       <button class="btn danger block" style={{ marginTop: 8 }} onClick={() => confirm('Discard this workout? Nothing will be saved.') && update(null)}>Discard workout</button>
+      {setMenu && (
+        <Sheet title={`Set ${setMenu.si + 1}`} onClose={() => setSetMenu(null)}>
+          {Object.entries(SET_TYPES).map(([k, t]) => {
+            const cur = w.exercises[setMenu.ei]?.sets[setMenu.si]?.type || 'normal';
+            return (
+              <button class={'option row ' + (cur === k ? 'on' : '')} style={{ flexDirection: 'row' }} onClick={() => { set((c) => { c.exercises[setMenu.ei].sets[setMenu.si].type = k; }); setSetMenu(null); }}>
+                <SetTag type={k} label={t.short || '1'} /><span><b>{t.label}</b><br /><span class="small muted">{SET_HELP[k]}</span></span>
+              </button>
+            );
+          })}
+          <button class="btn danger block" disabled={w.exercises[setMenu.ei]?.sets.length <= 1} onClick={() => { set((c) => { c.exercises[setMenu.ei].sets.splice(setMenu.si, 1); }); setSetMenu(null); }}>Delete set</button>
+        </Sheet>
+      )}
 
       {rest && (
         <div class="timer-bar">
@@ -239,7 +284,7 @@ function CustomExercise({ onClose, onSaved }) {
       <input class="field" placeholder="Exercise name" value={name} onInput={(e) => setName(e.target.value)} />
       <div class="row" style={{ marginTop: 10 }}>
         <select class="field" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
-          {['Barbell', 'Dumbbell', 'Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band', 'Plate', 'Other'].map((x) => <option>{x}</option>)}
+          {['Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band', 'Plate', 'Other'].map((x) => <option>{x}</option>)}
         </select>
         <select class="field" value={type} onChange={(e) => setType(e.target.value)}>
           <option value="weight">Weight × reps</option><option value="bodyweight">Bodyweight reps</option><option value="time">Duration</option>
@@ -254,3 +299,15 @@ function CustomExercise({ onClose, onSaved }) {
 }
 
 export { round1 };
+
+const SET_HELP = {
+  normal: 'A regular working set.',
+  warmup: 'Lighter set before your working sets. Not counted in volume, records or the coach.',
+  drop: 'Straight after a set, lower the weight and keep going.',
+  failure: 'You went until you could not do another rep.',
+};
+
+export function SetTag({ type, label }) {
+  const t = SET_TYPES[type || 'normal'];
+  return <span class="set-tag" style={t.color ? { color: t.color, background: 'color-mix(in srgb, ' + t.color + ' 18%, transparent)' } : null}>{label}</span>;
+}

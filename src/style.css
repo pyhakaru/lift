@@ -98,7 +98,8 @@ label.small.muted input.field, label.small.muted div.field { margin-top: 4px; co
 .set-grid input { width: 100%; text-align: center; background: var(--card2); border: 1px solid transparent; border-radius: 10px; padding: 9px 4px; font-weight: 600; transition: background .3s, border-color .2s; outline: none; }
 .set-grid input:focus { border-color: var(--accent); }
 .set-grid.done-row input { background: rgba(52,211,153,.16); }
-.set-num { text-align: center; font-weight: 800; color: var(--muted); }
+.set-num { background: none; border: 0; padding: 0; display: grid; place-items: center; }
+.set-tag { display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 8px; font-weight: 800; font-size: 14px; color: var(--muted); background: var(--card2); transition: background .25s, color .25s; }
 .check { width: 40px; height: 36px; border-radius: 10px; border: 0; background: var(--card2); color: var(--muted); font-size: 17px; font-weight: 800; transition: background .25s, color .25s, transform .3s var(--spring); }
 .check.on { background: linear-gradient(135deg, #34d399, #10b981); color: #04231a; animation: pop .35s var(--spring); }
 @keyframes pop { 0% { transform: scale(.8); } 60% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -133,3 +134,8 @@ svg rect, svg ellipse, svg path { transition: fill .4s ease; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
+.note-input { width: 100%; resize: none; background: transparent; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; margin: 8px 0 4px; color: var(--text); font: inherit; font-size: 14px; outline: none; transition: border-color .2s, background .2s; }
+.note-input:focus { border-style: solid; border-color: var(--accent); background: rgba(91,140,255,.06); }
+.note-input::placeholder { color: var(--muted); }
+.note-view { margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: rgba(251,191,36,.08); border-left: 3px solid var(--warn); font-size: 14px; white-space: pre-wrap; }
+.option.row { gap: 12px; align-items: center; }

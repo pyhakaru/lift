@@ -11,7 +11,7 @@ export function muscleSetsPerWeek(workouts, byId, fromTs, toTs = Date.now()) {
   for (const w of inRange) for (const e of w.exercises) {
     const ex = byId[e.exerciseId] || EX_BY_ID[e.exerciseId];
     if (!ex) continue;
-    const n = e.sets.filter((s) => s.done !== false).length;
+    const n = e.sets.filter((s) => s.done !== false && s.type !== 'warmup').length;
     for (const m of ex.primary) totals[m] += n;
     for (const m of ex.secondary || []) totals[m] += n / 2;
   }
@@ -34,7 +34,7 @@ export function weeklyTotals(workouts, weeks = 12) {
     const b = buckets.find((x) => x.week === weekKey(w.startedAt));
     if (!b) continue;
     b.count++;
-    for (const e of w.exercises) for (const s of e.sets) { b.sets++; b.volume += num(s.kg) * num(s.reps); }
+    for (const e of w.exercises) for (const s of e.sets) { if (s.type === 'warmup') continue; b.sets++; b.volume += num(s.kg) * num(s.reps); }
   }
   return buckets;
 }
@@ -43,9 +43,10 @@ export function exerciseHistory(workouts, exerciseId) {
   const out = [];
   for (const w of workouts) {
     const e = w.exercises.find((x) => x.exerciseId === exerciseId);
-    if (!e || !e.sets.length) continue;
-    const best = Math.max(...e.sets.map((s) => e1rm(num(s.kg), num(s.reps))));
-    const top = Math.max(...e.sets.map((s) => num(s.kg)));
+    const sets = (e?.sets || []).filter((s) => s.type !== 'warmup');
+    if (!sets.length) continue;
+    const best = Math.max(...sets.map((s) => e1rm(num(s.kg), num(s.reps))));
+    const top = Math.max(...sets.map((s) => num(s.kg)));
     out.push({ ts: w.startedAt, e1rm: Math.round(best * 10) / 10, top });
   }
   return out.sort((a, b) => a.ts - b.ts);
