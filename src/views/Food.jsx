@@ -91,12 +91,14 @@ function AddFood({ date, meal: initialMeal, onClose }) {
 }
 
 // Ranks matches: name starts with the query > a word starts with it > contains it. Every word must match.
+// Ignore accents so 'saslokk' finds 'Šašlõkk'.
+const fold = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 function searchFoods(all, q) {
-  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = fold(q).split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const scored = [];
   for (const f of all) {
-    const n = f.name.toLowerCase();
+    const n = fold(f.name);
     const hits = words.filter((w) => n.includes(w)).length;
     if (!hits) continue;
     let score = hits === words.length ? 10 : hits; // full matches first, partial matches after

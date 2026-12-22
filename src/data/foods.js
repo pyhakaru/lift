@@ -1,3 +1,4 @@
+import { MORE } from './foods-more.js';
 // Built-in food table. Values per 100 g (approximate, based on typical USDA figures).
 // [name, kcal, protein, carbs, fat, typical serving in grams, serving label]
 // Dishes are rough averages: always check the portion.
@@ -129,7 +130,7 @@ const RAW = [
   ['Smoothie', 60, 1, 13, 0.5, 300, '1 glass'],
 ];
 
-export const FOODS = RAW.map(([name, kcal, protein, carbs, fat, serving, servingLabel], i) => ({
+export const FOODS = [...RAW, ...MORE].map(([name, kcal, protein, carbs, fat, serving, servingLabel], i) => ({
   id: 'f' + i, name, per100: { kcal, protein, carbs, fat }, serving, servingLabel,
 }));
 
