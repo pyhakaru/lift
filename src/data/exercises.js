@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Built-in exercise library. p = primary muscles (1 set each), s = secondary (counted as half a set).
 // type: 'weight' (kg x reps), 'bodyweight' (reps, optional added kg), 'time' (seconds)
 const E = (id, name, equipment, p, s = [], type = 'weight') => ({ id, name, equipment, primary: p, secondary: s, type });
@@ -214,4 +215,5 @@ export const EXERCISES = [
 ];
 
 export const EX_BY_ID = Object.fromEntries(EXERCISES.map((e) => [e.id, e]));
-export const exLabel = (e) => (e ? (e.equipment && e.equipment !== 'Bodyweight' && e.equipment !== 'Other' ? `${e.name} (${e.equipment})` : e.name) : 'Unknown exercise');
+// Exercise names stay in English (that's what most gyms use); the equipment is translated.
+export const exLabel = (e) => (e ? (e.equipment && e.equipment !== 'Bodyweight' && e.equipment !== 'Other' ? `${e.name} (${t(e.equipment)})` : e.name) : t('Unknown exercise'));

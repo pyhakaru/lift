@@ -1,3 +1,4 @@
+import { t } from '../i18n.js';
 // Small dependency-free SVG charts.
 const W = 340, H = 150, PL = 34, PB = 20, PT = 10, PR = 6;
 
@@ -29,7 +30,7 @@ export function BarChart({ data, color = 'var(--accent)', goal, labelEvery = 1 }
 
 export function LineChart({ data, color = 'var(--accent)', unit = '' }) {
   // data: [{ x: number, y: number, label }]
-  if (data.length < 2) return <div class="empty small">Not enough data yet.</div>;
+  if (data.length < 2) return <div class="empty small">{t('Not enough data yet.')}</div>;
   const ys = data.map((d) => d.y), min = Math.min(...ys), max = Math.max(...ys);
   const lo = min - (max - min || 1) * 0.1, hi = max + (max - min || 1) * 0.1;
   const x0 = data[0].x, x1 = data.at(-1).x;

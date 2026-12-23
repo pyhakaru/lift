@@ -6,6 +6,7 @@ import { MUSCLES } from '../data/muscles.js';
 import { Sheet } from '../ui.jsx';
 import { OneRepMaxSheet } from './OneRepMax.jsx';
 import { fmtDuration, fmtTimer, num, uid, round1 } from '../lib/util.js';
+import { t, loc } from '../i18n.js';
 
 export function useAllExercises() {
   const custom = useLiveQuery(() => db.customExercises.toArray(), [], []);
@@ -17,10 +18,10 @@ export function useAllExercises() {
 
 // Set types. Warm-up sets are logged but left out of volume, set counts, records and the coach.
 export const SET_TYPES = {
-  normal: { label: 'Normal set', short: null, color: null },
-  warmup: { label: 'Warm-up', short: 'W', color: 'var(--warn)' },
-  drop: { label: 'Drop set', short: 'D', color: 'var(--accent2)' },
-  failure: { label: 'To failure', short: 'F', color: 'var(--bad)' },
+  normal: { get label() { return t('Normal set'); }, short: null, color: null },
+  warmup: { get label() { return t('Warm-up'); }, get short() { return t('W'); }, color: 'var(--warn)' },
+  drop: { get label() { return t('Drop set'); }, get short() { return t('D'); }, color: 'var(--accent2)' },
+  failure: { get label() { return t('To failure'); }, get short() { return t('F'); }, color: 'var(--bad)' },
 };
 export const isWorking = (s) => s.type !== 'warmup';
 // Labels like Hevy: warm-ups show W, drop sets D, failure sets F, normal sets are numbered.
@@ -46,25 +47,25 @@ function WorkoutHome({ onStart }) {
   });
   return (
     <div class="screen">
-      <div class="title">Workout</div>
-      <button class="btn block" onClick={() => start()}>+ Start empty workout</button>
-      <button class="btn ghost block" style={{ marginTop: 8 }} onClick={() => setCalc(true)}>🧮 1 rep max calculator</button>
+      <div class="title">{t('Workout')}</div>
+      <button class="btn block" onClick={() => start()}>{t('+ Start empty workout')}</button>
+      <button class="btn ghost block" style={{ marginTop: 8 }} onClick={() => setCalc(true)}>🧮 {t('1 rep max calculator')}</button>
       {calc && <OneRepMaxSheet byId={byId} onClose={() => setCalc(false)} />}
-      <h2>History</h2>
-      {history.length === 0 && <div class="empty">No workouts yet. Start one above, and it will show up here.</div>}
+      <h2>{t('History')}</h2>
+      {history.length === 0 && <div class="empty">{t('No workouts yet. Start one above, and it will show up here.')}</div>}
       {history.map((w) => (
         <div class="card" onClick={() => setOpen(w)}>
-          <div class="row between"><b>{w.name}</b><span class="muted small">{new Date(w.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}</span></div>
+          <div class="row between"><b>{w.name}</b><span class="muted small">{new Date(w.startedAt).toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' })}</span></div>
           <div class="row small muted" style={{ gap: 16, margin: '4px 0 8px' }}>
-            <span>⏱ {fmtDuration(w.endedAt - w.startedAt)}</span><span>🏋️ {Math.round(workoutVolume(w))} kg</span><span>{workoutSets(w)} sets</span>
+            <span>⏱ {fmtDuration(w.endedAt - w.startedAt)}</span><span>🏋️ {Math.round(workoutVolume(w))} kg</span><span>{t('{n} sets', { n: workoutSets(w) })}</span>
           </div>
           {w.exercises.slice(0, 4).map((e) => <div class="small">{e.sets.filter((s) => s.done && isWorking(s)).length} × {exLabel(byId[e.exerciseId])}{e.note ? ' 📝' : ''}</div>)}
-          {w.exercises.length > 4 && <div class="small muted">+{w.exercises.length - 4} more</div>}
+          {w.exercises.length > 4 && <div class="small muted">{t('+{n} more', { n: w.exercises.length - 4 })}</div>}
         </div>
       ))}
       {open && (
         <Sheet title={open.name} onClose={() => setOpen(null)}>
-          <div class="muted small">{new Date(open.startedAt).toLocaleString()} · {fmtDuration(open.endedAt - open.startedAt)}</div>
+          <div class="muted small">{new Date(open.startedAt).toLocaleString(loc())} · {fmtDuration(open.endedAt - open.startedAt)}</div>
           {open.note && <div class="note-view" style={{ marginTop: 10 }}>📝 {open.note}</div>}
           {open.exercises.map((e) => {
             const ex = byId[e.exerciseId];
@@ -78,8 +79,8 @@ function WorkoutHome({ onStart }) {
               </div>
             );
           })}
-          <button class="btn block" onClick={() => { start(open); setOpen(null); }}>Repeat this workout</button>
-          <button class="btn danger block" style={{ marginTop: 8 }} onClick={async () => { if (confirm('Delete this workout?')) { await db.workouts.delete(open.id); setOpen(null); } }}>Delete workout</button>
+          <button class="btn block" onClick={() => { start(open); setOpen(null); }}>{t('Repeat this workout')}</button>
+          <button class="btn danger block" style={{ marginTop: 8 }} onClick={async () => { if (confirm(t('Delete this workout?'))) { await db.workouts.delete(open.id); setOpen(null); } }}>{t('Delete workout')}</button>
         </Sheet>
       )}
     </div>
@@ -88,12 +89,12 @@ function WorkoutHome({ onStart }) {
 
 const defaultName = () => {
   const h = new Date().getHours();
-  return h < 12 ? 'Morning workout' : h < 17 ? 'Afternoon workout' : 'Evening workout';
+  return t(h < 12 ? 'Morning workout' : h < 17 ? 'Afternoon workout' : 'Evening workout');
 };
 
 export const fmtSet = (ex, s) => {
   if (ex?.type === 'time') return `${num(s.reps)} s`;
-  if (ex?.type === 'bodyweight') return num(s.kg) ? `+${num(s.kg)} kg × ${num(s.reps)}` : `${num(s.reps)} reps`;
+  if (ex?.type === 'bodyweight') return num(s.kg) ? `+${num(s.kg)} kg × ${num(s.reps)}` : t('{n} reps', { n: num(s.reps) });
   return `${num(s.kg)} kg × ${num(s.reps)}`;
 };
 
@@ -141,10 +142,10 @@ function ActiveWorkout({ w, update }) {
   const finish = async () => {
     const cleaned = { ...w, note: (w.note || '').trim(), endedAt: Date.now(), exercises: w.exercises.map((e) => ({ exerciseId: e.exerciseId, note: (e.note || '').trim(), sets: e.sets.filter((s) => s.done).map((s) => ({ kg: num(s.kg), reps: num(s.reps), done: true, type: s.type || 'normal' })) })).filter((e) => e.sets.length) };
     if (!cleaned.exercises.length) {
-      if (confirm('No completed sets. Discard this workout?')) update(null);
+      if (confirm(t('No completed sets. Discard this workout?'))) update(null);
       return;
     }
-    if (!confirm('Finish and save this workout?')) return;
+    if (!confirm(t('Finish and save this workout?'))) return;
     await db.workouts.add(cleaned);
     update(null);
   };
@@ -156,12 +157,12 @@ function ActiveWorkout({ w, update }) {
     <div class="screen">
       <div class="title">
         <input class="field" style={{ fontSize: 20, fontWeight: 700, background: 'transparent', padding: 0 }} value={w.name} onInput={(e) => set((c) => { c.name = e.target.value; })} />
-        <button class="btn good sm" onClick={finish}>Finish</button>
+        <button class="btn good sm" onClick={finish}>{t('Finish')}</button>
       </div>
       <div class="row card" style={{ justifyContent: 'space-around' }}>
-        <div class="stat"><b>{fmtDuration(now - w.startedAt)}</b><span>Duration</span></div>
-        <div class="stat"><b>{Math.round(volume)} kg</b><span>Volume</span></div>
-        <div class="stat"><b>{workoutSets(w)}</b><span>Sets</span></div>
+        <div class="stat"><b>{fmtDuration(now - w.startedAt)}</b><span>{t('Duration')}</span></div>
+        <div class="stat"><b>{Math.round(volume)} kg</b><span>{t('Volume')}</span></div>
+        <div class="stat"><b>{workoutSets(w)}</b><span>{t('Sets')}</span></div>
       </div>
 
       {w.exercises.map((e, ei) => {
@@ -172,17 +173,17 @@ function ActiveWorkout({ w, update }) {
           <div class="card">
             <div class="row between">
               <b style={{ color: 'var(--accent)' }}>{exLabel(ex)}</b>
-              <button class="link" style={{ color: 'var(--bad)' }} onClick={() => set((c) => { c.exercises.splice(ei, 1); })}>Remove</button>
+              <button class="link" style={{ color: 'var(--bad)' }} onClick={() => set((c) => { c.exercises.splice(ei, 1); })}>{t('Remove')}</button>
             </div>
-            {prevNotes[e.exerciseId] && <div class="note-view small">Last note ({new Date(prevNotes[e.exerciseId].date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}): {prevNotes[e.exerciseId].text}</div>}
-            <textarea class="note-input" rows={e.note ? 2 : 1} placeholder="Add notes (seat height, grip, how it felt…)" value={e.note || ''}
+            {prevNotes[e.exerciseId] && <div class="note-view small">{t('Last note ({date})', { date: new Date(prevNotes[e.exerciseId].date).toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) })}: {prevNotes[e.exerciseId].text}</div>}
+            <textarea class="note-input" rows={e.note ? 2 : 1} placeholder={t('Add notes (seat height, grip, how it felt…)')} value={e.note || ''}
               onInput={(ev) => set((c) => { c.exercises[ei].note = ev.target.value; })} />
-            <div class="set-grid head"><span>Set</span><span>Previous</span><span style={{ textAlign: 'center' }}>{isTime ? '' : isBw ? '+kg' : 'kg'}</span><span style={{ textAlign: 'center' }}>{isTime ? 'sec' : 'reps'}</span><span /></div>
+            <div class="set-grid head"><span>{t('Set')}</span><span>{t('Previous')}</span><span style={{ textAlign: 'center' }}>{isTime ? '' : isBw ? '+kg' : 'kg'}</span><span style={{ textAlign: 'center' }}>{isTime ? t('sec') : t('reps')}</span><span /></div>
             {(() => { const labels = setLabels(e.sets); return e.sets.map((s, si) => {
               const ps = p[si];
               return (
                 <div class={'set-grid ' + (s.done ? 'done-row' : '')} style={{ marginBottom: 6 }}>
-                  <button class="set-num" onClick={() => setSetMenu({ ei, si })} aria-label="Set type"><SetTag type={s.type} label={labels[si]} /></button>
+                  <button class="set-num" onClick={() => setSetMenu({ ei, si })} aria-label={t('Set type')}><SetTag type={s.type} label={labels[si]} /></button>
                   <span class="small muted" onClick={() => ps && set((c) => { Object.assign(c.exercises[ei].sets[si], { kg: String(ps.kg || ''), reps: String(ps.reps || '') }); })}>{ps ? fmtSet(ex, ps) : '–'}</span>
                   {isTime ? <span /> : <input inputMode="decimal" placeholder={ps ? String(ps.kg || '') : ''} value={s.kg} onInput={(ev) => set((c) => { c.exercises[ei].sets[si].kg = ev.target.value; })} />}
                   <input inputMode="numeric" placeholder={ps ? String(ps.reps || '') : ''} value={s.reps} onInput={(ev) => set((c) => { c.exercises[ei].sets[si].reps = ev.target.value; })} />
@@ -198,39 +199,39 @@ function ActiveWorkout({ w, update }) {
                 </div>
               );
             }); })()}
-            {ei === 0 && !e.sets.some((x) => x.done) && <div class="small muted" style={{ margin: '2px 0 8px' }}>Tap a set number to mark it as warm-up, drop set or failure.</div>}
-            <button class="btn ghost block sm" onClick={() => set((c) => { const last = c.exercises[ei].sets.at(-1); c.exercises[ei].sets.push({ kg: last?.kg || '', reps: last?.reps || '', done: false }); })}>+ Add set</button>
+            {ei === 0 && !e.sets.some((x) => x.done) && <div class="small muted" style={{ margin: '2px 0 8px' }}>{t('Tap a set number to mark it as warm-up, drop set or failure.')}</div>}
+            <button class="btn ghost block sm" onClick={() => set((c) => { const last = c.exercises[ei].sets.at(-1); c.exercises[ei].sets.push({ kg: last?.kg || '', reps: last?.reps || '', done: false }); })}>{t('+ Add set')}</button>
           </div>
         );
       })}
 
-      <button class="btn block" onClick={() => setPicker(true)}>+ Add exercise</button>
+      <button class="btn block" onClick={() => setPicker(true)}>{t('+ Add exercise')}</button>
       {w.exercises.length > 0 && (
-        <textarea class="note-input card" style={{ marginTop: 12 }} rows={2} placeholder="Workout notes (energy, sleep, anything to remember)" value={w.note || ''}
+        <textarea class="note-input card" style={{ marginTop: 12 }} rows={2} placeholder={t('Workout notes (energy, sleep, anything to remember)')} value={w.note || ''}
           onInput={(ev) => set((c) => { c.note = ev.target.value; })} />
       )}
-      <button class="btn danger block" style={{ marginTop: 8 }} onClick={() => confirm('Discard this workout? Nothing will be saved.') && update(null)}>Discard workout</button>
+      <button class="btn danger block" style={{ marginTop: 8 }} onClick={() => confirm(t('Discard this workout? Nothing will be saved.')) && update(null)}>{t('Discard workout')}</button>
       {setMenu && (
-        <Sheet title={`Set ${setMenu.si + 1}`} onClose={() => setSetMenu(null)}>
-          {Object.entries(SET_TYPES).map(([k, t]) => {
+        <Sheet title={t('Set {n}', { n: setMenu.si + 1 })} onClose={() => setSetMenu(null)}>
+          {Object.entries(SET_TYPES).map(([k, st]) => {
             const cur = w.exercises[setMenu.ei]?.sets[setMenu.si]?.type || 'normal';
             return (
               <button class={'option row ' + (cur === k ? 'on' : '')} style={{ flexDirection: 'row' }} onClick={() => { set((c) => { c.exercises[setMenu.ei].sets[setMenu.si].type = k; }); setSetMenu(null); }}>
-                <SetTag type={k} label={t.short || '1'} /><span><b>{t.label}</b><br /><span class="small muted">{SET_HELP[k]}</span></span>
+                <SetTag type={k} label={st.short || '1'} /><span><b>{st.label}</b><br /><span class="small muted">{t(SET_HELP[k])}</span></span>
               </button>
             );
           })}
-          <button class="btn danger block" disabled={w.exercises[setMenu.ei]?.sets.length <= 1} onClick={() => { set((c) => { c.exercises[setMenu.ei].sets.splice(setMenu.si, 1); }); setSetMenu(null); }}>Delete set</button>
+          <button class="btn danger block" disabled={w.exercises[setMenu.ei]?.sets.length <= 1} onClick={() => { set((c) => { c.exercises[setMenu.ei].sets.splice(setMenu.si, 1); }); setSetMenu(null); }}>{t('Delete set')}</button>
         </Sheet>
       )}
 
       {rest && (
         <div class="timer-bar">
-          <span>Rest</span>
+          <span>{t('Rest')}</span>
           <b class="grow" style={{ fontSize: 20 }}>{fmtTimer(restLeft)}</b>
           <button class="btn ghost sm" onClick={() => setRest({ ...rest, end: rest.end - 15000 })}>−15</button>
           <button class="btn ghost sm" onClick={() => setRest({ ...rest, end: rest.end + 15000 })}>+15</button>
-          <button class="btn ghost sm" onClick={() => setRest(null)}>Skip</button>
+          <button class="btn ghost sm" onClick={() => setRest(null)}>{t('Skip')}</button>
         </div>
       )}
       {picker && <ExercisePicker list={list} onClose={() => setPicker(false)} onPick={(ids) => { addExercises(ids); setPicker(false); }} />}
@@ -243,17 +244,17 @@ function ExercisePicker({ list, onClose, onPick }) {
   const [muscle, setMuscle] = useState(null);
   const [sel, setSel] = useState([]);
   const [creating, setCreating] = useState(false);
-  const shown = list.filter((e) => (!muscle || e.primary.includes(muscle)) && exLabel(e).toLowerCase().includes(q.toLowerCase()));
+  const shown = list.filter((e) => (!muscle || e.primary.includes(muscle)) && (exLabel(e) + ' ' + e.primary.map((m) => MUSCLES[m]).join(' ')).toLowerCase().includes(q.toLowerCase()));
   const toggle = (id) => setSel((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   if (creating) return <CustomExercise onClose={() => setCreating(false)} onSaved={(id) => { setCreating(false); setSel((s) => [...s, id]); }} />;
   return (
-    <Sheet title="Add exercise" onClose={onClose} right={<button class="link" disabled={!sel.length} onClick={() => onPick(sel)}>Add{sel.length ? ` (${sel.length})` : ''}</button>}>
-      <input class="field" placeholder="Search exercise" value={q} onInput={(e) => setQ(e.target.value)} />
+    <Sheet title={t('Add exercise')} onClose={onClose} right={<button class="link" disabled={!sel.length} onClick={() => onPick(sel)}>{t('Add')}{sel.length ? ` (${sel.length})` : ''}</button>}>
+      <input class="field" placeholder={t('Search exercise')} value={q} onInput={(e) => setQ(e.target.value)} />
       <div class="chips" style={{ margin: '10px 0' }}>
-        <button class={'chip ' + (!muscle ? 'on' : '')} onClick={() => setMuscle(null)}>All</button>
+        <button class={'chip ' + (!muscle ? 'on' : '')} onClick={() => setMuscle(null)}>{t('All')}</button>
         {Object.entries(MUSCLES).map(([k, v]) => <button class={'chip ' + (muscle === k ? 'on' : '')} onClick={() => setMuscle(k)}>{v}</button>)}
       </div>
-      <button class="link" onClick={() => setCreating(true)}>+ Create custom exercise</button>
+      <button class="link" onClick={() => setCreating(true)}>{t('+ Create custom exercise')}</button>
       {shown.map((e) => (
         <div class="list-item" onClick={() => toggle(e.id)}>
           <div class="grow">
@@ -280,19 +281,19 @@ function CustomExercise({ onClose, onSaved }) {
     onSaved(id);
   };
   return (
-    <Sheet title="Custom exercise" onClose={onClose} right={<button class="link" disabled={!name.trim() || !primary.length} onClick={save}>Save</button>}>
-      <input class="field" placeholder="Exercise name" value={name} onInput={(e) => setName(e.target.value)} />
+    <Sheet title={t('Custom exercise')} onClose={onClose} right={<button class="link" disabled={!name.trim() || !primary.length} onClick={save}>{t('Save')}</button>}>
+      <input class="field" placeholder={t('Exercise name')} value={name} onInput={(e) => setName(e.target.value)} />
       <div class="row" style={{ marginTop: 10 }}>
         <select class="field" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
-          {['Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band', 'Plate', 'Other'].map((x) => <option>{x}</option>)}
+          {['Barbell', 'Dumbbell', 'Machine', 'Smith Machine', 'Cable', 'Bodyweight', 'Kettlebell', 'Band', 'Plate', 'Other'].map((x) => <option value={x}>{t(x)}</option>)}
         </select>
         <select class="field" value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="weight">Weight × reps</option><option value="bodyweight">Bodyweight reps</option><option value="time">Duration</option>
+          <option value="weight">{t('Weight × reps')}</option><option value="bodyweight">{t('Bodyweight reps')}</option><option value="time">{t('Duration')}</option>
         </select>
       </div>
-      <h2>Primary muscles</h2>
+      <h2>{t('Primary muscles')}</h2>
       <div class="chips" style={{ flexWrap: 'wrap' }}>{Object.entries(MUSCLES).map(([k, v]) => <button class={'chip ' + (primary.includes(k) ? 'on' : '')} onClick={() => tog(primary, setPrimary, k)}>{v}</button>)}</div>
-      <h2>Secondary muscles</h2>
+      <h2>{t('Secondary muscles')}</h2>
       <div class="chips" style={{ flexWrap: 'wrap' }}>{Object.entries(MUSCLES).map(([k, v]) => <button class={'chip ' + (secondary.includes(k) ? 'on' : '')} onClick={() => tog(secondary, setSecondary, k)}>{v}</button>)}</div>
     </Sheet>
   );

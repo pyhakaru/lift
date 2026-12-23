@@ -1,6 +1,7 @@
 // Rule-based coach. Runs entirely on the phone using your logged workouts, food and body weight.
 import { MUSCLES } from '../data/muscles.js';
 import { muscleSetsPerWeek } from './stats.js';
+import { t } from '../i18n.js';
 
 const DAY = 86400000;
 
@@ -74,20 +75,20 @@ export function buildCoach({ workouts, byId, weights, meals, goals, now = Date.n
     const days = Math.ceil(f.add / Math.max(2, Math.ceil(f.add / perSession)));
     return {
       ...f, ...g,
-      plan: f.add <= 3 ? `Add ${f.add} sets a week` : `Add ${f.add} sets a week, split over ${Math.max(2, days)} sessions`,
-      why: f.perWeek < 0.5 ? `You haven't trained ${f.name.toLowerCase()} directly in the last ${out.spanDays} days.` : `${round(f.perWeek)} sets a week right now, aim for at least ${f.target}.`,
+      plan: f.add <= 3 ? t('Add {n} sets a week', { n: f.add }) : t('Add {n} sets a week, split over {d} sessions', { n: f.add, d: Math.max(2, days) }),
+      why: f.perWeek < 0.5 ? t("You haven't trained {m} directly in the last {n} days.", { m: f.name.toLowerCase(), n: out.spanDays }) : t('{n} sets a week right now, aim for at least {target}.', { n: round(f.perWeek), target: f.target }),
     };
   });
 
   // Balance checks
   const push = sum(perWeek, ['chest']) + perWeek.shoulders * 0.5;
   const pull = sum(perWeek, ['lats', 'upper_back']);
-  if (push > 4 && pull < push * 0.8) out.balance.push(`You do more pushing (${round(push)} sets) than pulling (${round(pull)} sets) a week. Matching them helps your posture and shoulder health. Add rows or pulldowns.`);
-  if (perWeek.quads > 6 && perWeek.hamstrings < perWeek.quads * 0.6) out.balance.push(`Hamstrings get much less work than quads (${round(perWeek.hamstrings)} vs ${round(perWeek.quads)} sets). Add Romanian deadlifts or leg curls.`);
+  if (push > 4 && pull < push * 0.8) out.balance.push(t('You do more pushing ({a} sets) than pulling ({b} sets) a week. Matching them helps your posture and shoulder health. Add rows or pulldowns.', { a: round(push), b: round(pull) }));
+  if (perWeek.quads > 6 && perWeek.hamstrings < perWeek.quads * 0.6) out.balance.push(t('Hamstrings get much less work than quads ({a} vs {b} sets). Add Romanian deadlifts or leg curls.', { a: round(perWeek.hamstrings), b: round(perWeek.quads) }));
   const upper = sum(perWeek, ['chest', 'shoulders', 'lats', 'upper_back', 'biceps', 'triceps']);
   const lower = sum(perWeek, ['quads', 'hamstrings', 'glutes', 'calves']);
-  if (upper > 20 && lower < upper * 0.4) out.balance.push(`Your legs get about ${Math.round((lower / upper) * 100)}% of the work your upper body gets. Add a leg day, or leg exercises to existing days.`);
-  if (out.workoutsPerWeek < 2) out.balance.push(`You average ${round(out.workoutsPerWeek)} workouts a week. Training each muscle twice a week usually works better than once.`);
+  if (upper > 20 && lower < upper * 0.4) out.balance.push(t('Your legs get about {p}% of the work your upper body gets. Add a leg day, or leg exercises to existing days.', { p: Math.round((lower / upper) * 100) }));
+  if (out.workoutsPerWeek < 2) out.balance.push(t('You average {n} workouts a week. Training each muscle twice a week usually works better than once.', { n: round(out.workoutsPerWeek) }));
 
   // Nutrition (last 7 logged days)
   const lastWeight = weights.at(-1)?.kg;
@@ -97,17 +98,17 @@ export function buildCoach({ workouts, byId, weights, meals, goals, now = Date.n
     const avgK = days.reduce((a, d) => a + meals.filter((m) => m.date === d).reduce((s, m) => s + m.kcal, 0), 0) / days.length;
     if (lastWeight) {
       const target = Math.round(lastWeight * 1.6);
-      if (avgP < target) out.nutrition.push(`You average ${Math.round(avgP)} g of protein a day. For muscle growth, aim for at least ${target} g (1.6 g per kg of your ${lastWeight} kg).`);
-      else out.nutrition.push(`Protein looks good: ${Math.round(avgP)} g a day on average, above the ${target} g target.`);
+      if (avgP < target) out.nutrition.push(t('You average {p} g of protein a day. For muscle growth, aim for at least {target} g (1.6 g per kg of your {w} kg).', { p: Math.round(avgP), target, w: lastWeight }));
+      else out.nutrition.push(t('Protein looks good: {p} g a day on average, above the {target} g target.', { p: Math.round(avgP), target }));
     } else if (avgP < goals.proteinGoal * 0.9) {
-      out.nutrition.push(`You average ${Math.round(avgP)} g of protein a day, below your ${goals.proteinGoal} g goal. Log your weight to get a target based on it.`);
+      out.nutrition.push(t('You average {p} g of protein a day, below your {goal} g goal. Log your weight to get a target based on it.', { p: Math.round(avgP), goal: goals.proteinGoal }));
     }
     const w = weights.filter((x) => x.date >= days[0]);
     if (w.length >= 2) {
       const change = w.at(-1).kg - w[0].kg;
       const weeksW = Math.max(1, (new Date(w.at(-1).date) - new Date(w[0].date)) / (7 * DAY));
       const rate = change / weeksW;
-      if (rate < -1) out.nutrition.push(`You're losing about ${round(-rate)} kg a week, which is fast enough to cost muscle. Around ${Math.round(avgK + 250)} kcal a day would slow it down.`);
+      if (rate < -1) out.nutrition.push(t("You're losing about {r} kg a week, which is fast enough to cost muscle. Around {k} kcal a day would slow it down.", { r: round(-rate), k: Math.round(avgK + 250) }));
     }
   }
   return out;

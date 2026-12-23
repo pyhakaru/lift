@@ -1,4 +1,5 @@
 // Simple front/back body diagram, coloured by sets per week for each muscle.
+import { t } from '../i18n.js';
 const W = 160;
 const mx = (x) => W - x;
 const E = (m, cx, cy, rx, ry, rot = 0) => [
@@ -91,7 +92,7 @@ export function HeatLegend() {
         <span style={{ width: 14, height: 14, borderRadius: 7, background: '#5b5b5b', flexShrink: 0 }} />
         <div style={{ flex: 1, height: 10, borderRadius: 5, background: `linear-gradient(90deg, ${heatColor(0.3)}, ${heatColor(10)})` }} />
       </div>
-      <div class="small muted" style={{ marginTop: 4 }}>Sets per week</div>
+      <div class="small muted" style={{ marginTop: 4 }}>{t('Sets per week')}</div>
     </div>
   );
 }

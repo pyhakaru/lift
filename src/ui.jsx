@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
+import { t } from './i18n.js';
 
 export function Sheet({ title, onClose, children, right }) {
   const [closing, setClosing] = useState(false);
@@ -13,7 +14,7 @@ export function Sheet({ title, onClose, children, right }) {
       <div class="sheet">
         <div class="grabber" />
         <div class="sheet-head">
-          <button class="link" onClick={close}>Close</button>
+          <button class="link" onClick={close}>{t('Close')}</button>
           <b>{title}</b>
           <div style={{ minWidth: 50, textAlign: 'right' }}>{right}</div>
         </div>

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db.js';
 import { todayStr, prettyDate, num, round1 } from '../lib/util.js';
 import { ProgressPhotos } from './Photos.jsx';
+import { t } from '../i18n.js';
 
 export function BodyTab() {
   const entries = useLiveQuery(() => db.bodyweight.orderBy('date').toArray(), [], []);
@@ -19,25 +20,25 @@ export function BodyTab() {
   const weekAgo = entries.filter((e) => e.date <= shift(last?.date, -7)).at(-1);
   return (
     <div class="screen">
-      <div class="title">Body</div>
+      <div class="title">{t('Body')}</div>
       <div class="card">
         <div class="row">
-          <input class="field" inputMode="decimal" placeholder={last ? `${last.kg} kg` : 'Weight in kg'} value={kg} onInput={(e) => setKg(e.target.value)} />
+          <input class="field" inputMode="decimal" placeholder={last ? `${last.kg} kg` : t('Weight in kg')} value={kg} onInput={(e) => setKg(e.target.value)} />
           <input class="field" type="date" value={date} max={todayStr()} onInput={(e) => setDate(e.target.value)} style={{ maxWidth: 160 }} />
         </div>
-        <button class="btn block" style={{ marginTop: 10 }} disabled={!num(kg)} onClick={save}>Log weight</button>
+        <button class="btn block" style={{ marginTop: 10 }} disabled={!num(kg)} onClick={save}>{t('Log weight')}</button>
       </div>
       {last && (
         <div class="card row" style={{ justifyContent: 'space-around' }}>
-          <div class="stat"><b>{last.kg} kg</b><span>Current</span></div>
-          <div class="stat"><b>{weekAgo ? signed(last.kg - weekAgo.kg) : '–'}</b><span>vs a week ago</span></div>
-          <div class="stat"><b>{signed(last.kg - entries[0].kg)}</b><span>Since start</span></div>
+          <div class="stat"><b>{last.kg} kg</b><span>{t('Current')}</span></div>
+          <div class="stat"><b>{weekAgo ? signed(last.kg - weekAgo.kg) : '–'}</b><span>{t('vs a week ago')}</span></div>
+          <div class="stat"><b>{signed(last.kg - entries[0].kg)}</b><span>{t('Since start')}</span></div>
         </div>
       )}
       {entries.length > 1 && <div class="card"><Spark points={entries.slice(-60)} /></div>}
       <ProgressPhotos />
-      <h2>Weight history</h2>
-      {entries.length === 0 && <div class="empty">Log your weight above. Weighing in the morning, before eating, gives the most consistent numbers.</div>}
+      <h2>{t('Weight history')}</h2>
+      {entries.length === 0 && <div class="empty">{t('Log your weight above. Weighing in the morning, before eating, gives the most consistent numbers.')}</div>}
       <div class="card" style={{ padding: '0 14px' }}>
         {[...entries].reverse().map((e) => (
           <div class="list-item">

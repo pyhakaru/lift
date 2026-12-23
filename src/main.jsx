@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import './style.css';
 import { Icon } from './ui.jsx';
+import { t as tr, lang } from './i18n.js';
 import { WorkoutTab } from './views/Workout.jsx';
 import { FoodTab } from './views/Food.jsx';
 import { BodyTab } from './views/Body.jsx';
@@ -24,13 +25,20 @@ function App() {
     window.addEventListener('lift:tab', h);
     return () => window.removeEventListener('lift:tab', h);
   }, []);
+  // Changing the language re-draws the whole app in the new language.
+  const [, setLangState] = useState(lang);
+  useEffect(() => {
+    const h = (e) => setLangState(e.detail);
+    window.addEventListener('lift:lang', h);
+    return () => window.removeEventListener('lift:lang', h);
+  }, []);
   const Active = TABS.find((t) => t.id === tab)?.C || WorkoutTab;
   return (
     <>
-      <div key={tab} class="tab-anim"><Active /></div>
+      <div key={tab + lang} class="tab-anim"><Active /></div>
       <nav class="tabbar">
         {TABS.map((t) => (
-          <button class={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}><span class="tab-icon"><Icon name={t.id} /></span>{t.label}</button>
+          <button class={tab === t.id ? 'on' : ''} onClick={() => go(t.id)}><span class="tab-icon"><Icon name={t.id} /></span>{tr(t.label)}</button>
         ))}
       </nav>
     </>

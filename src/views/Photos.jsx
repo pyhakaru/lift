@@ -3,8 +3,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db.js';
 import { Sheet } from '../ui.jsx';
 import { todayStr, prettyDate } from '../lib/util.js';
+import { t } from '../i18n.js';
 
-const POSES = [['front', 'Front'], ['side', 'Side'], ['back', 'Back']];
+const POSES = [['front', 'Front pose'], ['side', 'Side pose'], ['back', 'Back pose']];
 
 // Shrink photos so they don't fill up the phone: max 1280 px, JPEG.
 async function shrink(file) {
@@ -38,12 +39,12 @@ export function ProgressPhotos() {
   const dates = [...new Set(photos.map((p) => p.date))].sort().reverse();
   return (
     <>
-      <h2>Progress photos</h2>
+      <h2>{t('Progress photos')}</h2>
       <div class="card">
-        <p class="small muted" style={{ marginTop: 0 }}>Take them in the same spot, light and pose every 2 to 4 weeks. They are stored only on this phone.</p>
+        <p class="small muted" style={{ marginTop: 0 }}>{t('Take them in the same spot, light and pose every 2 to 4 weeks. They are stored only on this phone.')}</p>
         <div class="row" style={{ gap: 6 }}>
           {POSES.map(([k, l]) => (
-            <label class="btn ghost sm grow" style={{ textAlign: 'center' }}>+ {l}
+            <label class="btn ghost sm grow" style={{ textAlign: 'center' }}>+ {t(l)}
               <input type="file" accept="image/*" capture="user" style={{ display: 'none' }} onChange={(e) => add(e, k)} />
             </label>
           ))}
@@ -51,15 +52,15 @@ export function ProgressPhotos() {
         {photos.length > 0 && (
           <>
             <div class="row between" style={{ marginTop: 12 }}>
-              <div class="chips">{POSES.map(([k, l]) => <button class={'chip ' + (pose === k ? 'on' : '')} onClick={() => setPose(k)}>{l}</button>)}</div>
-              {ofPose.length >= 2 && <button class="link" onClick={() => setCompare(true)}>Compare</button>}
+              <div class="chips">{POSES.map(([k, l]) => <button class={'chip ' + (pose === k ? 'on' : '')} onClick={() => setPose(k)}>{t(l)}</button>)}</div>
+              {ofPose.length >= 2 && <button class="link" onClick={() => setCompare(true)}>{t('Compare')}</button>}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6, marginTop: 8 }}>
               {[...ofPose].reverse().map((p) => (
                 <div><Img blob={p.blob} onClick={() => setView(p)} /><div class="small muted" style={{ textAlign: 'center' }}>{prettyDate(p.date)}</div></div>
               ))}
             </div>
-            {ofPose.length === 0 && <div class="empty small">No {pose} photos yet.</div>}
+            {ofPose.length === 0 && <div class="empty small">{t('No photos from this angle yet.')}</div>}
           </>
         )}
       </div>
@@ -67,7 +68,7 @@ export function ProgressPhotos() {
       {view && (
         <Sheet title={prettyDate(view.date)} onClose={() => setView(null)}>
           <Img blob={view.blob} style={{ aspectRatio: 'auto' }} />
-          <button class="btn danger block" onClick={async () => { if (confirm('Delete this photo?')) { await db.photos.delete(view.id); setView(null); } }}>Delete photo</button>
+          <button class="btn danger block" onClick={async () => { if (confirm(t('Delete this photo?'))) { await db.photos.delete(view.id); setView(null); } }}>{t('Delete photo')}</button>
         </Sheet>
       )}
     </>
@@ -85,12 +86,12 @@ function Compare({ photos, onClose }) {
     </select>
   );
   return (
-    <Sheet title="Compare" onClose={onClose}>
+    <Sheet title={t('Compare')} onClose={onClose}>
       <div class="row" style={{ gap: 6 }}>
         <div class="grow">{pick(a, setA)}<div style={{ marginTop: 6 }}><Img blob={pa.blob} /></div></div>
         <div class="grow">{pick(b, setB)}<div style={{ marginTop: 6 }}><Img blob={pb.blob} /></div></div>
       </div>
-      <p class="small muted" style={{ textAlign: 'center' }}>{Math.abs(days)} days apart</p>
+      <p class="small muted" style={{ textAlign: 'center' }}>{t('{n} days apart', { n: Math.abs(days) })}</p>
     </Sheet>
   );
 }
